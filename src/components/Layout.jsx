@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
 
 const NAV_ITEMS = [
   { to: '/', label: 'หน้าหลัก', icon: '🏠' },
@@ -17,15 +16,8 @@ const MOBILE_NAV_ITEMS = [
 
 export default function Layout({ children }) {
   const navigate = useNavigate()
-  const { logout } = useAuth()
   const sheetUrl = import.meta.env.VITE_GOOGLE_SHEET_URL
   const [quickActionOpen, setQuickActionOpen] = useState(false)
-  const [loggingOut, setLoggingOut] = useState(false)
-
-  const handleLogout = async () => {
-    setLoggingOut(true)
-    await logout() // เปลี่ยน authenticated เป็น false ทำให้ App.jsx redirect ไปหน้า Login เองอัตโนมัติ
-  }
 
   return (
     <div className="min-h-screen bg-canvas md:flex">
@@ -52,25 +44,16 @@ export default function Layout({ children }) {
             </NavLink>
           ))}
         </nav>
-        <div className="m-3 space-y-2">
-          {sheetUrl && (
-            <a
-              href={sheetUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-500 hover:bg-gray-50"
-            >
-              📑 เปิด Google Sheets
-            </a>
-          )}
-          <button
-            onClick={handleLogout}
-            disabled={loggingOut}
-            className="flex w-full items-center gap-2 rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-500 hover:bg-gray-50 disabled:opacity-60"
+        {sheetUrl && (
+          <a
+            href={sheetUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="m-3 flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-500 hover:bg-gray-50"
           >
-            🚪 ออกจากระบบ
-          </button>
-        </div>
+            📑 เปิด Google Sheets
+          </a>
+        )}
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -80,27 +63,17 @@ export default function Layout({ children }) {
             <span aria-hidden="true">💰</span>
             <span>ระบบรายรับ</span>
           </div>
-          <div className="flex items-center gap-2">
-            {sheetUrl && (
-              <a
-                href={sheetUrl}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="เปิด Google Sheets"
-                className="rounded-lg border border-gray-200 px-2 py-1 text-sm text-gray-500"
-              >
-                📑
-              </a>
-            )}
-            <button
-              onClick={handleLogout}
-              disabled={loggingOut}
-              aria-label="ออกจากระบบ"
-              className="rounded-lg border border-gray-200 px-2 py-1 text-sm text-gray-500 disabled:opacity-60"
+          {sheetUrl && (
+            <a
+              href={sheetUrl}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="เปิด Google Sheets"
+              className="rounded-lg border border-gray-200 px-2 py-1 text-sm text-gray-500"
             >
-              🚪
-            </button>
-          </div>
+              📑
+            </a>
+          )}
         </header>
 
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-4 pb-24 md:px-8 md:py-8 md:pb-8">
