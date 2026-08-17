@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Design Tokens — ใช้เป็นแหล่งอ้างอิงเดียวสำหรับสีและระยะห่างหลักของระบบ */
+  --color-primary: #15805a;
+  --color-primary-dark: #116649;
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+  --color-danger: #dc2626;
+  --color-bg: #f7f8f7;
+  --color-surface: #ffffff;
+  --color-text: #1f2a24;
+  --color-text-secondary: #6b7970;
+  --color-border: #e5e8e6;
+  --radius-card: 1rem;
+  --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.04), 0 1px 3px 0 rgb(0 0 0 / 0.06);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: 'Noto Sans Thai', 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ปิด spinner ของ input number เพื่อให้ควบคุม UI ของช่องกรอกเงินเองได้ */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-toast-in {
+  animation: toast-in 0.18s ease-out;
+}
