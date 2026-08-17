@@ -98,6 +98,7 @@ SheetsService.gs
 BusinessService.gs
 TransactionService.gs
 SlipStorageService.gs
+AuthService.gs
 ```
 
 และแก้ไฟล์ manifest ให้ตรงกับ `appsscript.json` ในโปรเจกต์นี้ (เปิดได้จาก Project Settings > แสดงไฟล์ appsscript.json)
@@ -110,8 +111,12 @@ SlipStorageService.gs
 |---|---|
 | `SPREADSHEET_ID` | Spreadsheet ID จากข้อ 6 (จำเป็น) |
 | `DRIVE_ROOT_FOLDER_ID` | Folder ID บน Google Drive ของคุณเองสำหรับเก็บรูปสลิป (ทางเลือก ถ้าไม่ใส่ระบบจะไม่เก็บรูปสลิปแต่ Transaction ยังบันทึกได้ปกติ) |
+| `APP_PASSWORD` | รหัสผ่านสำหรับเข้าใช้งานเว็บ (จำเป็น) — ตั้งเป็นรหัสผ่านที่คุณต้องการเอง **ห้ามใส่ค่านี้ในโค้ด/README/Git ใด ๆ** ตั้งที่นี่ที่เดียวเท่านั้น |
 
 ไม่ต้องตั้งค่า OCR API Key ใด ๆ — OCR ทำงานในเบราว์เซอร์ของผู้ใช้ด้วย Tesseract.js (ดู README.md ข้อ 14)
+
+ระบบมี Login แบบรหัสผ่านเดียว (ไม่มีระบบสมาชิกหลายบัญชี) ป้องกันไม่ให้คนอื่นเข้าใช้งานเว็บได้โดยไม่ได้รับอนุญาต
+ถ้ายังไม่ได้ตั้ง `APP_PASSWORD` ระบบจะปฏิเสธการ login ทุกครั้งพร้อมข้อความแจ้งให้ตั้งค่าก่อน
 
 ## 12. Deploy Apps Script Web App
 

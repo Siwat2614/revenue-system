@@ -3,23 +3,14 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { useToast } from '../context/ToastContext'
 import SlipUploader from '../components/SlipUploader'
-import OcrResultForm from '../components/OcrResultForm'
 import CashForm from '../components/CashForm'
 import ErrorMessage from '../components/ErrorMessage'
 import Button from '../components/ui/Button'
 import { extractSlipData } from '../services/ocrService'
+import { verifySlip } from '../services/slipVerificationService'
 import { uploadSlipImage } from '../services/slipStorageService'
 import { createCashTransaction, createTransferTransaction } from '../services/transactionService'
 import { formatCurrency } from '../utils/format'
-
-const EMPTY_OCR_DATA = {
-  amount: null,
-  date: null,
-  time: null,
-  bank: null,
-  payer_name: null,
-  reference_number: null,
-}
 
 export default function RecordRevenue() {
   const { type } = useParams() // 'cash' | 'transfer'
@@ -27,111 +18,130 @@ export default function RecordRevenue() {
   const { showToast } = useToast()
   const navigate = useNavigate()
 
-  const [step, setStep] = useState('upload') // upload -> processing -> confirm
-  const [ocrData, setOcrData] = useState(null)
-  const [ocrFailed, setOcrFailed] = useState(false)
+  // upload -> processing -> saving -> (เสร็จแล้วเด้งไปหน้าประวัติ) | failed | manual_confirm | duplicate
+  const [step, setStep] = useState('upload')
   const [previewUrl, setPreviewUrl] = useState(null)
   const [progress, setProgress] = useState({ phase: 'loading', value: 0 })
   const [slipFile, setSlipFile] = useState(null)
-  const [error, setError] = useState(null)
-  const [submitting, setSubmitting] = useState(false)
+  const [failReason, setFailReason] = useState(null)
   const [duplicateWarning, setDuplicateWarning] = useState(null)
-  const [pendingPayload, setPendingPayload] = useState(null)
+  const [pendingData, setPendingData] = useState(null)
 
   if (!currentBusiness) {
     return <ErrorMessage message="กรุณาเลือกธุรกิจก่อนบันทึกรายรับ" />
   }
 
+  const resetToUpload = () => {
+    setStep('upload')
+    setFailReason(null)
+    setPreviewUrl(null)
+    setSlipFile(null)
+    setPendingData(null)
+  }
+
   const handleFileSelected = async (file) => {
-    setError(null)
-    setOcrFailed(false)
+    setFailReason(null)
     setSlipFile(file)
     setPreviewUrl(URL.createObjectURL(file))
     setStep('processing')
     setProgress({ phase: 'loading', value: 0 })
 
+    let extracted
     try {
-      const extracted = await extractSlipData(file, (value, phase) => {
+      extracted = await extractSlipData(file, (value, phase) => {
         setProgress({ phase, value })
       })
-      setOcrData(extracted)
-      setStep('confirm')
-    } catch (err) {
-      setOcrData(EMPTY_OCR_DATA)
-      setOcrFailed(true)
-      setError(err.message)
-      setStep('confirm')
+    } catch {
+      setFailReason('ไม่สามารถอ่านข้อมูลสำคัญจากสลิปได้\n\nกรุณาถ่ายรูปหรือเลือกสลิปใหม่ที่เห็นข้อมูลชัดเจน')
+      setStep('failed')
+      return
     }
+
+    // ตรวจสอบข้อมูลที่ OCR อ่านได้ก่อนบันทึก — ไม่ใช่การยืนยันกับธนาคาร แค่ตรวจความครบถ้วน/
+    // ความสมเหตุสมผลของข้อมูล ห้ามเดาหรือใช้ค่าปัจจุบันแทนข้อมูลที่อ่านไม่ได้
+    const verification = verifySlip(extracted)
+
+    if (verification.status === 'invalid') {
+      // อ่าน amount/date (ฟิลด์บังคับของ backend) ไม่ได้ — ห้ามให้ผู้ใช้ยืนยันแล้วบันทึกไม่ว่ากรณีใด
+      setFailReason('ไม่สามารถอ่านข้อมูลสำคัญจากสลิปได้\n\nกรุณาถ่ายรูปหรือเลือกสลิปใหม่ที่เห็นข้อมูลชัดเจน')
+      setStep('failed')
+      return
+    }
+
+    if (verification.status === 'manual_confirmation') {
+      setPendingData(extracted)
+      setStep('manual_confirm')
+      return
+    }
+
+    // verified: ข้อมูลครบถ้วน/สมเหตุสมผลพอ บันทึกอัตโนมัติโดยไม่ต้องให้ผู้ใช้ยืนยันเอง
+    await saveTransfer(extracted, file, false)
   }
 
-  const submitTransfer = async (formData, force = false) => {
-    setSubmitting(true)
-    setError(null)
+  const saveTransfer = async (data, file, force) => {
+    setStep('saving')
     try {
       // อัปโหลดรูปสลิปไป Google Drive เป็นทางเลือก (ไม่เกี่ยวกับ OCR) — ถ้าล้มเหลวไม่กระทบการบันทึกรายการ
       let slipUrl = ''
-      if (slipFile) {
+      if (file) {
         try {
-          slipUrl = await uploadSlipImage(currentBusiness.business_id, slipFile)
+          slipUrl = await uploadSlipImage(currentBusiness.business_id, file)
         } catch {
           slipUrl = ''
         }
       }
 
-      const payload = { ...formData, slip_url: slipUrl, force_duplicate: force }
+      const payload = {
+        amount: data.amount,
+        date: data.date,
+        time: data.time || '',
+        bank: data.bank || '',
+        payer_name: data.payer_name || '',
+        reference_number: data.reference_number || '',
+        description: data.description || '',
+        slip_url: slipUrl,
+        force_duplicate: force,
+      }
+
       const result = await createTransferTransaction(currentBusiness.business_id, payload)
       if (result.duplicate_warning && !force) {
+        setPendingData(data)
         setDuplicateWarning(result.duplicate_warning)
-        setPendingPayload(formData)
-        setSubmitting(false)
+        setStep('duplicate')
         return
       }
-      showToast('บันทึกรายรับเรียบร้อย', { description: formatCurrency(formData.amount) })
-      navigate('/history')
-    } catch (err) {
-      setError(err.message)
-      setSubmitting(false)
-    }
-  }
 
-  const submitCash = async (formData) => {
-    setSubmitting(true)
-    setError(null)
-    try {
-      await createCashTransaction(currentBusiness.business_id, formData)
-      showToast('บันทึกรายรับเรียบร้อย', { description: formatCurrency(formData.amount) })
+      showToast('บันทึกรายรับเรียบร้อยแล้ว', { description: formatCurrency(data.amount) })
       navigate('/history')
     } catch (err) {
-      setError(err.message)
-      setSubmitting(false)
+      setFailReason(err.message)
+      setStep('failed')
     }
   }
 
   if (type === 'cash') {
-    return (
-      <div className="mx-auto max-w-md space-y-4">
-        <h2 className="text-lg font-bold text-gray-900">บันทึกเงินสด</h2>
-        {error && <ErrorMessage message={error} />}
-        <CashForm onSubmit={submitCash} submitting={submitting} />
-      </div>
-    )
+    return <CashRecordPanel businessId={currentBusiness.business_id} onDone={() => navigate('/history')} showToast={showToast} />
   }
 
-  // transfer flow
+  // transfer flow — สแกนสลิปแล้วบันทึกอัตโนมัติ ไม่ต้องกรอก/ยืนยันข้อมูลด้วยมือ
   return (
     <div className="mx-auto max-w-md space-y-4">
       {step === 'upload' && (
         <>
-          {error && <ErrorMessage message={error} />}
-          <h2 className="text-lg font-bold text-gray-900">บันทึกรายรับจากการโอน</h2>
+          <h2 className="text-lg font-bold text-gray-900">สแกนสลิป</h2>
+          <p className="text-sm text-gray-500">
+            เลือกรูปสลิป ระบบจะอ่านข้อมูลและบันทึกรายรับให้อัตโนมัติ
+          </p>
           <SlipUploader onSelect={handleFileSelected} />
         </>
       )}
 
-      {step === 'processing' && (
+      {(step === 'processing' || step === 'saving') && (
         <div className="flex flex-col items-center justify-center gap-3 py-10 text-gray-500">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-100 border-t-primary-600" />
-          {progress.phase === 'loading' ? (
+          {step === 'saving' ? (
+            <p className="text-sm">กำลังบันทึก...</p>
+          ) : progress.phase === 'loading' ? (
             <p className="text-sm">กำลังเตรียมระบบอ่านสลิป...</p>
           ) : (
             <p className="text-sm">กำลังอ่านข้อมูลจากสลิป... {Math.round(progress.value * 100)}%</p>
@@ -142,31 +152,61 @@ export default function RecordRevenue() {
         </div>
       )}
 
-      {step === 'confirm' && ocrData && !duplicateWarning && (
-        <>
-          {ocrFailed && (
-            <div className="rounded-2xl border border-warning-100 bg-warning-50 p-4 text-sm text-warning-700">
-              ไม่สามารถอ่านข้อมูลจากสลิปได้
-              <br />
-              กรุณาตรวจสอบและกรอกข้อมูลด้วยตนเอง
-            </div>
+      {step === 'failed' && (
+        <div className="space-y-4">
+          {previewUrl && (
+            <img
+              src={previewUrl}
+              alt="สลิปที่เลือก"
+              className="max-h-56 w-full rounded-xl border border-gray-100 bg-gray-50 object-contain"
+            />
           )}
-          <OcrResultForm
-            initialData={ocrData}
-            previewUrl={previewUrl}
-            submitting={submitting}
-            onCancel={() => {
-              setStep('upload')
-              setOcrData(null)
-              setOcrFailed(false)
-              setError(null)
-            }}
-            onConfirm={(formData) => submitTransfer(formData, false)}
-          />
-        </>
+          <ErrorMessage message={failReason} />
+          <Button className="w-full" onClick={resetToUpload}>
+            ลองใหม่
+          </Button>
+        </div>
       )}
 
-      {duplicateWarning && (
+      {step === 'manual_confirm' && pendingData && (
+        <div className="space-y-4">
+          {previewUrl && (
+            <img
+              src={previewUrl}
+              alt="สลิปที่เลือก"
+              className="max-h-56 w-full rounded-xl border border-gray-100 bg-gray-50 object-contain"
+            />
+          )}
+          <div className="space-y-3 rounded-2xl border border-warning-100 bg-warning-50 p-4">
+            <p className="font-bold text-warning-700">⚠️ ไม่สามารถตรวจสอบสลิปอัตโนมัติได้</p>
+            <p className="text-sm text-warning-700">
+              กรุณาตรวจสอบรายการเงินเข้าจาก Mobile Banking ของคุณก่อน
+            </p>
+            <p className="text-sm text-warning-700">
+              หากตรวจสอบแล้วพบว่าเงินเข้าจริง กรุณากดยืนยันว่ารายการนี้เป็นเงินจริง
+            </p>
+            <div className="rounded-xl bg-white p-3 text-sm text-gray-600">
+              <p>จำนวนเงิน {formatCurrency(pendingData.amount)}</p>
+              <p>วันที่ {pendingData.date}</p>
+              {pendingData.bank && <p>ธนาคาร {pendingData.bank}</p>}
+            </div>
+          </div>
+          <div className="flex gap-3">
+            <Button variant="secondary" className="flex-1" onClick={resetToUpload}>
+              ยกเลิก
+            </Button>
+            <Button
+              variant="warning"
+              className="flex-1"
+              onClick={() => saveTransfer(pendingData, slipFile, false)}
+            >
+              ยืนยันว่ารายการนี้เป็นเงินจริง
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {step === 'duplicate' && duplicateWarning && (
         <div className="space-y-4 rounded-2xl border border-warning-100 bg-warning-50 p-4">
           <p className="font-bold text-warning-700">⚠️ อาจเป็นรายการซ้ำ</p>
           <p className="text-sm text-warning-700">พบรายการที่มีข้อมูลใกล้เคียงกัน</p>
@@ -182,7 +222,8 @@ export default function RecordRevenue() {
               className="flex-1"
               onClick={() => {
                 setDuplicateWarning(null)
-                setPendingPayload(null)
+                setPendingData(null)
+                resetToUpload()
               }}
             >
               ยกเลิก
@@ -192,7 +233,7 @@ export default function RecordRevenue() {
               className="flex-1"
               onClick={() => {
                 setDuplicateWarning(null)
-                submitTransfer(pendingPayload, true)
+                saveTransfer(pendingData, slipFile, true)
               }}
             >
               บันทึกต่อ
@@ -200,6 +241,34 @@ export default function RecordRevenue() {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+// แยกเป็น top-level component (ไม่ประกาศซ้อนใน RecordRevenue) เพื่อไม่ให้ identity
+// เปลี่ยนทุก render ซึ่งจะทำให้ input เสีย focus ทุกครั้งที่พิมพ์
+function CashRecordPanel({ businessId, onDone, showToast }) {
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState(null)
+
+  const submitCash = async (formData) => {
+    setSubmitting(true)
+    setError(null)
+    try {
+      await createCashTransaction(businessId, formData)
+      showToast('บันทึกรายรับเรียบร้อยแล้ว', { description: formatCurrency(formData.amount) })
+      onDone()
+    } catch (err) {
+      setError(err.message)
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-md space-y-4">
+      <h2 className="text-lg font-bold text-gray-900">บันทึกเงินสด</h2>
+      {error && <ErrorMessage message={error} />}
+      <CashForm onSubmit={submitCash} submitting={submitting} />
     </div>
   )
 }
