@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Search } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import TransactionTable from '../components/TransactionTable'
 import ErrorMessage from '../components/ErrorMessage'
@@ -75,13 +76,16 @@ export default function TransactionHistory() {
     <div className="space-y-4">
       <PageHeader title="ประวัติรายรับ" />
 
-      <Card className="space-y-3 p-3">
-        <Input
-          label="ค้นหา"
-          placeholder="ธนาคาร, ผู้โอน, รายละเอียด, เลขอ้างอิง"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      <Card className="space-y-3 p-3 md:flex md:items-end md:gap-4 md:space-y-0 md:p-4">
+        <div className="md:flex-1">
+          <Input
+            label="ค้นหา"
+            placeholder="ธนาคาร, ผู้โอน, รายละเอียด, เลขอ้างอิง"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            prefix={<Search size={16} aria-hidden="true" />}
+          />
+        </div>
 
         <div>
           <p className="mb-1.5 text-sm font-medium text-gray-700">ช่วงเวลา</p>

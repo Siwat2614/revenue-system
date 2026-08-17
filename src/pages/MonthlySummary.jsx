@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { CalendarDays, Landmark, Wallet } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import ErrorMessage from '../components/ErrorMessage'
 import RevenueCard from '../components/RevenueCard'
@@ -6,8 +7,8 @@ import PageHeader from '../components/ui/PageHeader'
 import Select from '../components/ui/Select'
 import Card from '../components/ui/Card'
 import { SkeletonCard } from '../components/ui/Skeleton'
+import RevenueChart from '../components/dashboard/RevenueChart'
 import { getMonthlySummary } from '../services/transactionService'
-import { formatCurrency } from '../utils/format'
 
 const THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -37,7 +38,11 @@ export default function MonthlySummary() {
 
   if (!currentBusiness) return <ErrorMessage message="กรุณาเลือกธุรกิจ" />
 
-  const maxDaily = summary?.daily ? Math.max(1, ...summary.daily.map((d) => d.total)) : 1
+  const dailyChartData = (summary?.daily || []).map((d) => ({
+    date: d.date,
+    label: String(new Date(`${d.date}T00:00:00`).getDate()),
+    total: d.total,
+  }))
 
   return (
     <div className="space-y-4">
@@ -77,30 +82,21 @@ export default function MonthlySummary() {
       {summary && !loading && (
         <>
           <RevenueCard
-            icon="🗓️"
+            icon={<CalendarDays size={16} aria-hidden="true" />}
             label={`รายรับรวม ${THAI_MONTHS[month - 1]} ${year + 543}`}
             amount={summary.total}
-            tone="primary"
+            tone="success"
             count={summary.count}
           />
           <div className="grid grid-cols-2 gap-3">
-            <RevenueCard icon="🏦" label="เงินโอน" amount={summary.transfer_total} />
-            <RevenueCard icon="💵" label="เงินสด" amount={summary.cash_total} />
+            <RevenueCard icon={<Landmark size={16} aria-hidden="true" />} label="เงินโอน" amount={summary.transfer_total} />
+            <RevenueCard icon={<Wallet size={16} aria-hidden="true" />} label="เงินสด" amount={summary.cash_total} />
           </div>
 
-          {summary.daily && summary.daily.length > 0 && (
+          {dailyChartData.length > 0 && (
             <Card className="p-4">
               <p className="mb-3 text-sm font-medium text-gray-600">รายรับรายวัน</p>
-              <div className="flex h-32 items-end gap-1">
-                {summary.daily.map((d) => (
-                  <div key={d.date} className="flex-1" title={`${d.date}: ${formatCurrency(d.total)}`}>
-                    <div
-                      className="rounded-t bg-primary-500"
-                      style={{ height: `${Math.max(2, (d.total / maxDaily) * 100)}%` }}
-                    />
-                  </div>
-                ))}
-              </div>
+              <RevenueChart data={dailyChartData} />
             </Card>
           )}
         </>

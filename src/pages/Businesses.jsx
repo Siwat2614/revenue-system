@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { MoreVertical, Store } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useToast } from '../context/ToastContext'
 import ErrorMessage from '../components/ErrorMessage'
@@ -127,14 +128,14 @@ export default function Businesses() {
 
       {!loadingBusinesses && activeBusinesses.length === 0 && !businessError && (
         <EmptyState
-          icon="🏪"
+          icon={<Store size={32} className="text-gray-300" />}
           title="ยังไม่มีธุรกิจ"
           description="เพิ่มธุรกิจแรกเพื่อเริ่มบันทึกรายรับ"
           action={<Button onClick={() => setShowCreateModal(true)}>+ เพิ่มธุรกิจ</Button>}
         />
       )}
 
-      <div className="space-y-3">
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {activeBusinesses.map((b) => (
           <Card key={b.business_id} className="p-4">
             {editingId === b.business_id ? (
@@ -161,7 +162,7 @@ export default function Businesses() {
                   <div>
                     <p className="font-bold text-gray-900">{b.business_name}</p>
                     <p className="mt-0.5 text-xs text-gray-400">รายรับเดือนนี้</p>
-                    <p className="text-lg font-bold text-primary-700">
+                    <p className="text-lg font-bold text-success-700">
                       {loadingRevenue && revenueByBusiness[b.business_id] === undefined
                         ? '...'
                         : formatCurrency(revenueByBusiness[b.business_id] || 0)}
@@ -175,7 +176,7 @@ export default function Businesses() {
                     aria-expanded={openMenuId === b.business_id}
                     className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
                   >
-                    ⋮
+                    <MoreVertical size={18} aria-hidden="true" />
                   </button>
 
                   {openMenuId === b.business_id && (

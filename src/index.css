@@ -4,9 +4,9 @@
 
 :root {
   /* Design Tokens — ใช้เป็นแหล่งอ้างอิงเดียวสำหรับสีและระยะห่างหลักของระบบ */
-  --color-primary: #15805a;
-  --color-primary-dark: #116649;
-  --color-success: #16a34a;
+  --color-primary: #2563eb;
+  --color-primary-dark: #1d4ed8;
+  --color-success: #15805a;
   --color-warning: #d97706;
   --color-danger: #dc2626;
   --color-bg: #f7f8f7;
@@ -50,4 +50,18 @@ input[type='number'] {
 }
 .animate-toast-in {
   animation: toast-in 0.18s ease-out;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.animate-panel-in {
+  animation: panel-in 0.2s ease-out;
 }

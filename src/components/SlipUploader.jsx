@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Camera } from 'lucide-react'
 
 const ACCEPTED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
 
@@ -37,8 +38,13 @@ export default function SlipUploader({ onSelect }) {
           dragOver ? 'border-primary-500 bg-primary-50' : 'border-gray-300 bg-surface'
         }`}
       >
-        <span className="text-4xl" aria-hidden="true">
-          📷
+        <span
+          className={`flex h-12 w-12 items-center justify-center rounded-full ${
+            dragOver ? 'bg-primary-100 text-primary-600' : 'bg-gray-100 text-gray-400'
+          }`}
+          aria-hidden="true"
+        >
+          <Camera size={22} />
         </span>
         <p className="font-medium text-gray-700">เลือกรูปสลิป</p>
         <p className="text-sm text-gray-400">หรือลากรูปมาวางที่นี่</p>

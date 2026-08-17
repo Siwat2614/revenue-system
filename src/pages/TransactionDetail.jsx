@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, Landmark, Wallet } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import Loading from '../components/Loading'
 import ErrorMessage from '../components/ErrorMessage'
@@ -35,17 +36,26 @@ export default function TransactionDetail() {
   }
   rows.push(['รายละเอียด', tx.description || '-'])
 
+  const isCash = tx.payment_method === 'cash'
+  const MethodIcon = isCash ? Wallet : Landmark
+
   return (
-    <div className="mx-auto max-w-md space-y-4">
-      <button onClick={() => navigate(-1)} className="text-sm font-medium text-primary-700">
-        ← กลับ
+    // มือถือ: หน้าเต็มปกติ | Desktop: ดูเป็น side panel ชิดขวา (ตำแหน่ง/เงา เท่านั้น — ไม่มี state/route ใหม่)
+    <div className="mx-auto max-w-md space-y-4 md:fixed md:inset-y-0 md:right-0 md:z-30 md:mx-0 md:w-[420px] md:max-w-none md:animate-panel-in md:overflow-y-auto md:border-l md:border-gray-100 md:bg-surface md:p-6 md:shadow-2xl">
+      <button
+        onClick={() => navigate(-1)}
+        className="flex items-center gap-1.5 text-sm font-medium text-primary-700 hover:text-primary-800"
+      >
+        <ArrowLeft size={16} aria-hidden="true" />
+        กลับ
       </button>
 
       <Card className="p-5 text-center">
-        <Badge tone={tx.payment_method === 'cash' ? 'primary' : 'neutral'}>
-          {tx.payment_method === 'cash' ? '💵' : '🏦'} {PAYMENT_METHOD_LABEL[tx.payment_method] || tx.payment_method}
+        <Badge tone={isCash ? 'success' : 'neutral'}>
+          <MethodIcon size={12} className="mr-1" aria-hidden="true" />
+          {PAYMENT_METHOD_LABEL[tx.payment_method] || tx.payment_method}
         </Badge>
-        <p className="mt-3 text-4xl font-extrabold tracking-tight text-gray-900">{formatCurrency(tx.amount)}</p>
+        <p className="mt-3 text-4xl font-extrabold tracking-tight text-success-700">{formatCurrency(tx.amount)}</p>
       </Card>
 
       <Card className="divide-y divide-gray-100">

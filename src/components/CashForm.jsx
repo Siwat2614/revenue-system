@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Check, Loader2 } from 'lucide-react'
 import { todayDateInput, nowTimeInput } from '../utils/format'
 import { validateAmount } from '../utils/validation'
 import MoneyInput from './ui/MoneyInput'
@@ -42,6 +43,7 @@ export default function CashForm({ onSubmit, submitting }) {
       />
 
       <Button type="submit" size="lg" disabled={submitting} className="w-full">
+        {submitting ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}
         {submitting ? 'กำลังบันทึก...' : 'บันทึกรายรับ'}
       </Button>
     </form>

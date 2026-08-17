@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { Receipt } from 'lucide-react'
 import TransactionCard from './TransactionCard'
 import EmptyState from './ui/EmptyState'
 import Badge from './ui/Badge'
@@ -10,7 +11,7 @@ export default function TransactionTable({ transactions }) {
   if (!transactions || transactions.length === 0) {
     return (
       <EmptyState
-        icon="🧾"
+        icon={<Receipt size={32} className="text-gray-300" />}
         title="ยังไม่มีรายการรายรับ"
         description="เมื่อมีรายการ รายการจะแสดงที่นี่"
       />
@@ -48,14 +49,14 @@ export default function TransactionTable({ transactions }) {
                 <td className="px-4 py-3 text-gray-700">{formatDateThai(tx.date)}</td>
                 <td className="px-4 py-3 text-gray-500">{tx.time}</td>
                 <td className="px-4 py-3">
-                  <Badge tone={tx.payment_method === 'cash' ? 'primary' : 'neutral'}>
+                  <Badge tone={tx.payment_method === 'cash' ? 'success' : 'neutral'}>
                     {PAYMENT_METHOD_LABEL[tx.payment_method] || tx.payment_method}
                   </Badge>
                 </td>
                 <td className="px-4 py-3 text-gray-500">
                   {tx.payment_method === 'transfer' ? tx.bank || '-' : tx.description || '-'}
                 </td>
-                <td className="px-4 py-3 text-right font-semibold text-gray-900">
+                <td className="px-4 py-3 text-right font-semibold text-success-700">
                   {formatCurrency(tx.amount)}
                 </td>
               </tr>

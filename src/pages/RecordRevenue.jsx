@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { Loader2, RefreshCw } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useToast } from '../context/ToastContext'
 import SlipUploader from '../components/SlipUploader'
 import CashForm from '../components/CashForm'
 import ErrorMessage from '../components/ErrorMessage'
 import Button from '../components/ui/Button'
+import Card from '../components/ui/Card'
 import { extractSlipData } from '../services/ocrService'
 import { verifySlip } from '../services/slipVerificationService'
 import { uploadSlipImage } from '../services/slipStorageService'
@@ -125,7 +127,7 @@ export default function RecordRevenue() {
 
   // transfer flow — สแกนสลิปแล้วบันทึกอัตโนมัติ ไม่ต้องกรอก/ยืนยันข้อมูลด้วยมือ
   return (
-    <div className="mx-auto max-w-md space-y-4">
+    <Card className="mx-auto max-w-md space-y-4 p-5 md:max-w-lg md:p-6">
       {step === 'upload' && (
         <>
           <h2 className="text-lg font-bold text-gray-900">สแกนสลิป</h2>
@@ -138,7 +140,7 @@ export default function RecordRevenue() {
 
       {(step === 'processing' || step === 'saving') && (
         <div className="flex flex-col items-center justify-center gap-3 py-10 text-gray-500">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary-100 border-t-primary-600" />
+          <Loader2 size={32} className="animate-spin text-primary-600" aria-hidden="true" />
           {step === 'saving' ? (
             <p className="text-sm">กำลังบันทึก...</p>
           ) : progress.phase === 'loading' ? (
@@ -163,6 +165,7 @@ export default function RecordRevenue() {
           )}
           <ErrorMessage message={failReason} />
           <Button className="w-full" onClick={resetToUpload}>
+            <RefreshCw size={16} aria-hidden="true" />
             ลองใหม่
           </Button>
         </div>
@@ -241,7 +244,7 @@ export default function RecordRevenue() {
           </div>
         </div>
       )}
-    </div>
+    </Card>
   )
 }
 
@@ -265,10 +268,10 @@ function CashRecordPanel({ businessId, onDone, showToast }) {
   }
 
   return (
-    <div className="mx-auto max-w-md space-y-4">
+    <Card className="mx-auto max-w-md space-y-4 p-5 md:max-w-lg md:p-6">
       <h2 className="text-lg font-bold text-gray-900">บันทึกเงินสด</h2>
       {error && <ErrorMessage message={error} />}
       <CashForm onSubmit={submitCash} submitting={submitting} />
-    </div>
+    </Card>
   )
 }
