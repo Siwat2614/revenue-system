@@ -148,7 +148,7 @@ export default function Dashboard() {
                 </span>
               </div>
               <p className="mt-1 text-3xl font-extrabold tracking-tight text-gray-900">
-                {formatCurrency(monthSummary.current_revenue)}
+                {formatCurrency(monthSummary.total)}
               </p>
               <MonthComparisonBadge percent={monthSummary.revenue_change_percent} />
             </button>

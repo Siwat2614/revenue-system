@@ -104,8 +104,12 @@ function getTransactions_(data) {
   var ss = getSpreadsheet_();
   var ctx = getBusinessTransactionSheet_(ss, data.business_id);
   var transactions = sheetToObjects_(ctx.sheet);
+  var usersById = {};
+  sheetToObjects_(getUsersSheet_(ss)).forEach(function (u) {
+    usersById[u.user_id] = u.display_name;
+  });
   transactions.forEach(function (t) {
-    t.created_by_name = getUserDisplayName_(ss, t.created_by);
+    t.created_by_name = usersById[t.created_by] || t.created_by;
   });
   return transactions;
 }
