@@ -8,6 +8,9 @@ import CashForm from '../components/CashForm'
 import ErrorMessage from '../components/ErrorMessage'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
+import Input from '../components/ui/Input'
+import MoneyInput from '../components/ui/MoneyInput'
+import { validateAmount } from '../utils/validation'
 import { extractSlipData } from '../services/ocrService'
 import { verifySlip } from '../services/slipVerificationService'
 import { uploadSlipImage } from '../services/slipStorageService'
@@ -54,8 +57,8 @@ export default function RecordRevenue() {
         setProgress({ phase, value })
       })
     } catch {
-      setFailReason('ไม่สามารถอ่านข้อมูลสำคัญจากสลิปได้\n\nกรุณาถ่ายรูปหรือเลือกสลิปใหม่ที่เห็นข้อมูลชัดเจน')
-      setStep('failed')
+      setPendingData({})
+      setStep('manual_confirm')
       return
     }
 
@@ -65,8 +68,8 @@ export default function RecordRevenue() {
 
     if (verification.status === 'invalid') {
       // อ่าน amount/date (ฟิลด์บังคับของ backend) ไม่ได้ — ห้ามให้ผู้ใช้ยืนยันแล้วบันทึกไม่ว่ากรณีใด
-      setFailReason('ไม่สามารถอ่านข้อมูลสำคัญจากสลิปได้\n\nกรุณาถ่ายรูปหรือเลือกสลิปใหม่ที่เห็นข้อมูลชัดเจน')
-      setStep('failed')
+      setPendingData(extracted)
+      setStep('manual_confirm')
       return
     }
 
@@ -76,8 +79,8 @@ export default function RecordRevenue() {
       return
     }
 
-    // verified: ข้อมูลครบถ้วน/สมเหตุสมผลพอ บันทึกอัตโนมัติโดยไม่ต้องให้ผู้ใช้ยืนยันเอง
-    await saveTransfer(extracted, file, false)
+    setPendingData(extracted)
+    setStep('manual_confirm')
   }
 
   const saveTransfer = async (data, file, force) => {
@@ -132,7 +135,7 @@ export default function RecordRevenue() {
         <>
           <h2 className="text-lg font-bold text-gray-900">สแกนสลิป</h2>
           <p className="text-sm text-gray-500">
-            เลือกรูปสลิป ระบบจะอ่านข้อมูลและบันทึกรายรับให้อัตโนมัติ
+            เลือกรูปสลิป แล้วตรวจสอบข้อมูลก่อนบันทึก
           </p>
           <SlipUploader onSelect={handleFileSelected} />
         </>
@@ -180,32 +183,7 @@ export default function RecordRevenue() {
               className="max-h-56 w-full rounded-xl border border-gray-100 bg-gray-50 object-contain"
             />
           )}
-          <div className="space-y-3 rounded-2xl border border-warning-100 bg-warning-50 p-4">
-            <p className="font-bold text-warning-700">⚠️ ไม่สามารถตรวจสอบสลิปอัตโนมัติได้</p>
-            <p className="text-sm text-warning-700">
-              กรุณาตรวจสอบรายการเงินเข้าจาก Mobile Banking ของคุณก่อน
-            </p>
-            <p className="text-sm text-warning-700">
-              หากตรวจสอบแล้วพบว่าเงินเข้าจริง กรุณากดยืนยันว่ารายการนี้เป็นเงินจริง
-            </p>
-            <div className="rounded-xl bg-white p-3 text-sm text-gray-600">
-              <p>จำนวนเงิน {formatCurrency(pendingData.amount)}</p>
-              <p>วันที่ {pendingData.date}</p>
-              {pendingData.bank && <p>ธนาคาร {pendingData.bank}</p>}
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <Button variant="secondary" className="flex-1" onClick={resetToUpload}>
-              ยกเลิก
-            </Button>
-            <Button
-              variant="warning"
-              className="flex-1"
-              onClick={() => saveTransfer(pendingData, slipFile, false)}
-            >
-              ยืนยันว่ารายการนี้เป็นเงินจริง
-            </Button>
-          </div>
+          <SlipReviewForm initialData={pendingData} onCancel={resetToUpload} onSubmit={(data) => saveTransfer(data, slipFile, false)} />
         </div>
       )}
 
@@ -245,6 +223,38 @@ export default function RecordRevenue() {
         </div>
       )}
     </Card>
+  )
+}
+
+function SlipReviewForm({ initialData, onCancel, onSubmit }) {
+  const [data, setData] = useState(initialData)
+  const [error, setError] = useState(null)
+  const update = (key, value) => setData((previous) => ({ ...previous, [key]: value }))
+  const submit = (event) => {
+    event.preventDefault()
+    const amountError = validateAmount(data.amount)
+    if (amountError || !data.date) {
+      setError(amountError || 'กรุณาระบุวันที่')
+      return
+    }
+    onSubmit({ ...data, amount: Number(data.amount) })
+  }
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <h2 className="text-lg font-bold">ตรวจสอบข้อมูลสลิป</h2>
+      <p className="text-sm text-gray-600">กรุณาตรวจสอบยอดเงินเข้ากับ Mobile Banking และแก้ไขข้อมูลให้ถูกต้องก่อนบันทึก ระบบอ่านสลิปไม่ได้ยืนยันว่าเงินเข้าจริง</p>
+      {error && <ErrorMessage message={error} />}
+      <MoneyInput label="จำนวนเงิน" value={data.amount ?? ''} onChange={(value) => update('amount', value)} />
+      <div className="grid grid-cols-2 gap-3">
+        <Input label="วันที่" type="date" required value={data.date || ''} onChange={(e) => update('date', e.target.value)} />
+        <Input label="เวลา" type="time" value={data.time || ''} onChange={(e) => update('time', e.target.value)} />
+      </div>
+      <Input label="ธนาคาร" value={data.bank || ''} onChange={(e) => update('bank', e.target.value)} />
+      <Input label="ผู้โอน" value={data.payer_name || ''} onChange={(e) => update('payer_name', e.target.value)} />
+      <Input label="เลขอ้างอิง" value={data.reference_number || ''} onChange={(e) => update('reference_number', e.target.value)} />
+      <Input label="รายละเอียด" value={data.description || ''} onChange={(e) => update('description', e.target.value)} />
+      <div className="flex gap-3"><Button type="button" variant="secondary" className="flex-1" onClick={onCancel}>ยกเลิก</Button><Button type="submit" className="flex-1">ยืนยันและบันทึก</Button></div>
+    </form>
   )
 }
 
